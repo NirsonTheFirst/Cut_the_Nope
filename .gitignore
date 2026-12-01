@@ -1,0 +1,12 @@
+.vs/
+*.vcxproj.user
+*.aps
+
+/x64/
+/Win32/
+/Debug/
+/Release/
+/Cut_the_Nope/x64/
+/Cut_the_Nope/Win32/
+/Cut_the_Nope/Debug/
+/Cut_the_Nope/Release/
