@@ -6,9 +6,9 @@
 namespace rope {
 namespace {
 
-constexpr double minimumBounceSpeed = 0.8;
-constexpr double bounceFactor = 0.22;
-constexpr double frictionFactor = 0.65;
+constexpr double minimumBounceSpeed = 0.15;
+constexpr double bounceFactor = 0.25;
+constexpr double frictionFactor = 0.002;
 constexpr double supportNormalY = -0.65;
 
 double dot(Vec a, Vec b)
@@ -18,20 +18,33 @@ double dot(Vec a, Vec b)
 
 void respondToContact(Vec& velocity, Vec incoming, Vec normal)
 {
-    //only bounce if the candy is moving toward the surface
-    const double approach = -dot(incoming, normal);
-    if (approach <= 0.0) return;
+  const double approach = -dot(incoming, normal);
 
-    const double rebound = approach > minimumBounceSpeed ? approach * bounceFactor : 0.0;
-    velocity = velocity + normal * (rebound - dot(velocity, normal));
+  if (approach <= 0.0) return;
 
-    //friction slows the candy along the surface and cannot reverse it
-    if (!isSupport(normal)) return;
-    const Vec tangent = velocity - normal * dot(velocity, normal);
-    const double speed = tangent.length();
-    if (speed <= 0.0) return;
-    const double loss = std::min(speed, frictionFactor * (approach + rebound));
-    velocity = velocity - tangent * (loss / speed);
+  const double rebound =
+    approach > minimumBounceSpeed
+    ? approach * bounceFactor
+    : 0.0;
+
+  const double normalVelocity = dot(velocity, normal);
+
+  Vec tangent = velocity - normal * normalVelocity;
+
+  velocity = tangent + normal * rebound;
+
+  if (!isSupport(normal)) return;
+
+  const double tangentSpeed = tangent.length();
+
+  if (tangentSpeed <= 0.0) return;
+
+  const double friction = std::min(
+    tangentSpeed,
+    frictionFactor * (approach + rebound)
+  );
+
+  velocity = velocity - tangent * (friction / tangentSpeed);
 }
 
 }

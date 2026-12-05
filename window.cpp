@@ -205,7 +205,8 @@ int runWindow(HINSTANCE instance, int show)
 
 int runGame(HINSTANCE instance, int show)
 {
-    //keep GDI+ running until the game window and its images are gone
+    // keep GraphicsDeviceInterface+(.png\.jpeg formats)
+    // running until the game window and its images are gone
     ULONG_PTR token = 0;
     const Gdiplus::GdiplusStartupInput input;
     if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok) return 1;

@@ -28,8 +28,8 @@ inline constexpr double floorY = 4.78;
 inline constexpr double timeStep = 1.0 / 240.0;
 inline constexpr int earlyCutStep = 132;
 inline constexpr int accurateCutStep = 250;
-inline constexpr double minimumLength = 1.35;
-inline constexpr double maximumLength = 3.15;
+inline constexpr double minimumLength = 0.1f;
+inline constexpr double maximumLength = 5.0f;
 
 struct Settings {
     double length = 2.65;
