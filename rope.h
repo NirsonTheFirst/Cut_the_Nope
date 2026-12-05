@@ -21,10 +21,11 @@ struct Rect {
 };
 
 //scene sizes are in meters, and positive Y points down
-inline constexpr Rect platform{ 5.95, 3.90, 0.95, 0.18 };
+inline constexpr Rect platform{ 5.95, 3.90, 2.45, 0.18 };
+inline constexpr Vec mouth{ 7.98, platform.y - 0.25 };
 inline constexpr double roomWidth = 9.0;
 inline constexpr double wallThickness = 0.30;
-inline constexpr double floorY = 4.78;
+inline constexpr double pitDepth = 5.15;
 inline constexpr double timeStep = 1.0 / 240.0;
 inline constexpr int earlyCutStep = 132;
 inline constexpr int accurateCutStep = 250;
@@ -59,11 +60,9 @@ struct Cut {
     Vec ropePosition;
 };
 
-struct Landing {
-    bool hit;
-    int step;
-    Vec position;
-};
+enum class Outcome { hit, miss };
+
+struct Contacts;
 
 class Scene {
 public:
@@ -81,16 +80,26 @@ public:
     double seconds() const { return steps_ * timeStep; }
     double maximumStretch() const { return maximumStretch_; }
     const std::optional<Cut>& cut() const { return cut_; }
-    const std::optional<Landing>& landing() const { return landing_; }
+    std::optional<Outcome> outcome() const { return outcome_; }
+    bool mouthOpen() const;
+    double candyAngle() const { return candyAngle_; }
 
 private:
+    void predictPositions();
+    Contacts solveConstraints();
+    void updateVelocities(const Contacts& contacts);
+    void updateCandy(bool onPlatform);
+    void measureStretch();
+
     Settings settings_;
     std::vector<Particle> particles_;
     std::vector<Link> links_;
     int steps_ = 0;
     double maximumStretch_ = 0.0;
     std::optional<Cut> cut_;
-    std::optional<Landing> landing_;
+    std::optional<Outcome> outcome_;
+    double candyAngle_ = 0.0;
+    int stoppedSteps_ = 0;
 };
 
 } 

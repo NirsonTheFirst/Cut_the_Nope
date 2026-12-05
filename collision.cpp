@@ -85,11 +85,10 @@ Vec resolveRoom(Particle& point)
     const double left = wallThickness + point.radius;
     const double right = roomWidth - wallThickness - point.radius;
     const double ceiling = wallThickness + point.radius;
-    const double floor = floorY - point.radius;
     const auto [x, y] = point.position;
-    point.position = { std::clamp(x, left, right), std::clamp(y, ceiling, floor) };
+    point.position = { std::clamp(x, left, right), std::max(y, ceiling) };
     return { x < left ? 1.0 : x > right ? -1.0 : 0.0,
-        y < ceiling ? 1.0 : y > floor ? -1.0 : 0.0 };
+        y < ceiling ? 1.0 : 0.0 };
 }
 
 bool isSupport(Vec normal)
@@ -101,7 +100,7 @@ void respondToContacts(Vec& velocity, Vec incoming, const Contacts& contacts)
 {
     if (contacts.platform) respondToContact(velocity, incoming, *contacts.platform);
     if (contacts.room.y) respondToContact(velocity, incoming, {0, contacts.room.y});
-    //handle the wall last so floor friction cannot cancel its bounce
+    //handle the wall last so platform friction cannot cancel its bounce
     if (contacts.room.x) respondToContact(velocity, incoming, {contacts.room.x, 0});
 }
 

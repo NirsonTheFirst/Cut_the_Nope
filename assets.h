@@ -1,26 +1,26 @@
 #pragma once
 
-#include <cstddef>
-#include <memory>
+#include <SFML/Graphics/Font.hpp>
+#include <SFML/Graphics/Texture.hpp>
 
-namespace Gdiplus { class Bitmap; }
+#include <array>
+#include <filesystem>
 
 namespace view {
 
 class Assets {
 public:
-    enum Sprite : std::size_t {
-        backdrop, wall, floor, platform, candy, characterIdle, characterHappy, ropeTile, anchor, count
+    enum Sprite {
+        backdrop, wall, platform, candy, characterIdle, characterOpen, ropeTile, anchor, count
     };
 
-    Assets();
-    ~Assets();
-    bool ready() const;
-    Gdiplus::Bitmap* get(Sprite sprite) const;
+    bool load(const std::filesystem::path& folder);
+    const sf::Texture& get(Sprite sprite) const { return textures[sprite]; }
+    const sf::Font& font() const { return textFont; }
 
 private:
-    struct Data;
-    std::unique_ptr<Data> data_;
+    std::array<sf::Texture, count> textures;
+    sf::Font textFont;
 };
 
 }

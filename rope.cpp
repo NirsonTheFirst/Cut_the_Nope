@@ -2,7 +2,6 @@
 #include "collision.h"
 
 #include <algorithm>
-#include <limits>
 
 namespace rope {
 namespace {
@@ -18,19 +17,10 @@ constexpr double startAngle = -0.97;
 constexpr Vec anchor{ 3.42, 0.54 };
 constexpr int minimumIterations = 4;
 constexpr int maximumIterations = 64;
-constexpr double minimumSwipeLengthSquared = 1e-10;
-constexpr double parallelTolerance = 1e-10;
-constexpr std::size_t cutLinksFromEnd = 3;
-
-double dot(Vec a, Vec b)
-{
-    return a.x * b.x + a.y * b.y;
-}
-
-double cross(Vec a, Vec b)
-{
-    return a.x * b.y - a.y * b.x;
-}
+constexpr double mouthRadius = 0.20;
+constexpr double mouthOpenDistance = 0.95;
+constexpr double stoppedSpeed = 1e-5;
+constexpr double stoppedTime = 1.0;
 
 void enforceLength(Particle& a, Particle& b, double limit)
 {
@@ -54,7 +44,11 @@ Scene::Scene(Settings input)
     const double segments = std::nextafter(settings_.length / segmentSize, 0.0);
     const auto count = static_cast<std::size_t>(std::ceil(segments));
     const double length = settings_.length / count;
-    const Vec direction{ std::sin(startAngle), std::cos(startAngle) };
+    //use a smaller angle for long ropes so the candy starts inside the room
+    const double leftTravel = anchor.x - wallThickness - candyRadius;
+    const double largestAngle = std::asin(std::min(1.0, leftTravel / settings_.length));
+    const double angle = std::max(startAngle, -largestAngle);
+    const Vec direction{ std::sin(angle), std::cos(angle) };
     //start with a straight rope at an angle, with the candy on the last point
     for (std::size_t index = 0; index <= count; ++index) {
         const Vec position = anchor + direction * (length * index);
@@ -68,6 +62,18 @@ Scene::Scene(Settings input)
 
 void Scene::advance()
 {
+    if (outcome_) return;
+
+    predictPositions();
+    const Contacts contacts = solveConstraints();
+    updateVelocities(contacts);
+    updateCandy(contacts.platform && isSupport(*contacts.platform));
+    measureStretch();
+    ++steps_;
+}
+
+void Scene::predictPositions()
+{
     //gravity changes the speed, and damping slowly reduces the swing
     const double decay = std::exp(-damping * timeStep);
     for (std::size_t index = 1; index < particles_.size(); ++index) {
@@ -77,7 +83,10 @@ void Scene::advance()
         //use the new velocity to move the point
         point.position = point.position + point.velocity * timeStep;
     }
+}
 
+Contacts Scene::solveConstraints()
+{
     Contacts candyContacts;
     //the limits affect each other, so we check them several times
     for (int pass = 0; pass < settings_.iterations; ++pass) {
@@ -97,16 +106,13 @@ void Scene::advance()
             if (platformNormal) candyContacts.platform = platformNormal;
             if (roomNormal.x) candyContacts.room.x = roomNormal.x;
             if (roomNormal.y) candyContacts.room.y = roomNormal.y;
-
-            //after the cut, the first landing on the floor or platform decides the result
-            if (cut_ && !landing_) {
-                const bool hitsFloor = roomNormal.y < 0.0;
-                const bool hitsPlatform = platformNormal && isSupport(*platformNormal) && point.velocity.y > 0;
-                if (hitsFloor || hitsPlatform) landing_ = Landing{ hitsPlatform && !hitsFloor, steps_ + 1, point.position };
-            }
         }
     }
+    return candyContacts;
+}
 
+void Scene::updateVelocities(const Contacts& candyContacts)
+{
     //update each velocity using the position after all the corrections
     for (std::size_t index = 1; index < particles_.size(); ++index) {
         auto& point = particles_[index];
@@ -114,7 +120,30 @@ void Scene::advance()
         point.velocity = (point.position - point.previous) * (1.0 / timeStep);
         if (index == particles_.size() - 1) respondToContacts(point.velocity, incoming, candyContacts);
     }
+}
 
+void Scene::updateCandy(bool onPlatform)
+{
+    const auto& sweet = candy();
+    if (onPlatform) {
+        //turn the candy as it moves along the platform
+        candyAngle_ += (sweet.position.x - sweet.previous.x) / sweet.radius;
+    }
+
+    if (cut_) {
+        //wait until the candy has almost no speed before calling a stopped roll a miss
+        stoppedSteps_ = onPlatform && sweet.velocity.length() < stoppedSpeed ? stoppedSteps_ + 1 : 0;
+        //the platform can change the path but only the mouth can catch the candy
+        if ((sweet.position - mouth).length() <= mouthRadius) {
+            outcome_ = Outcome::hit;
+        } else if (sweet.position.y - sweet.radius >= pitDepth || stoppedSteps_ * timeStep >= stoppedTime) {
+            outcome_ = Outcome::miss;
+        }
+    }
+}
+
+void Scene::measureStretch()
+{
     //track how much the longest stretch goes over the link's limit
     maximumStretch_ = 0.0;
     for (const auto& link : links_) {
@@ -122,50 +151,11 @@ void Scene::advance()
         const double length = (particles_[link.first].position - particles_[link.second].position).length();
         maximumStretch_ = std::max(maximumStretch_, length / link.maximumLength - 1.0);
     }
-    ++steps_;
 }
 
-bool Scene::sever(std::size_t index)
+bool Scene::mouthOpen() const
 {
-    if (index >= links_.size() || !links_[index].active) return false;
-    auto& link = links_[index];
-    //turn off one link so both parts can keep moving
-    link.active = false;
-    if (!cut_) {
-        const Vec middle = (particles_[link.first].position + particles_[link.second].position) * 0.5;
-        cut_ = Cut{ index, steps_, candy().position, candy().velocity, middle };
-    }
-    return true;
-}
-
-bool Scene::swipe(Vec first, Vec last)
-{
-    const Vec stroke = last - first;
-    if (dot(stroke, stroke) < minimumSwipeLengthSquared) return false;
-    std::optional<std::size_t> nearest;
-    double best = std::numeric_limits<double>::infinity();
-    for (std::size_t index = 0; index < links_.size(); ++index) {
-        const auto& link = links_[index];
-        if (!link.active) continue;
-        const Vec a = particles_[link.first].position;
-        const Vec edge = particles_[link.second].position - a;
-        //find where the mouse path crosses this link
-        const double denominator = cross(stroke, edge);
-        if (std::abs(denominator) < parallelTolerance) continue;
-        const double alongStroke = cross(a - first, edge) / denominator;
-        const double alongLink = cross(a - first, stroke) / denominator;
-        //keep the first link crossed along the mouse path
-        if (alongStroke >= 0.0 && alongStroke <= 1.0 && alongLink >= 0.0 && alongLink <= 1.0 && alongStroke < best) {
-            nearest = index;
-            best = alongStroke;
-        }
-    }
-    return nearest && sever(*nearest);
-}
-
-void Scene::severNearCandy()
-{
-    sever(links_.size() - cutLinksFromEnd);
+    return cut_ && !outcome_ && (candy().position - mouth).length() <= mouthOpenDistance;
 }
 
 }

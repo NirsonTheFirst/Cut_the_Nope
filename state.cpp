@@ -67,9 +67,7 @@ void State::setLength(double length)
 
 bool State::finished() const
 {
-    //let the candy move for a short time after it lands
-    constexpr double settlingTime = 0.7;
-    return scene.landing() && (scene.steps() - scene.landing()->step) * rope::timeStep >= settlingTime;
+    return scene.outcome().has_value();
 }
 
 void State::advance()

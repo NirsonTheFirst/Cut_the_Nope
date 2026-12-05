@@ -1,6 +1,7 @@
 .vs/
 *.vcxproj.user
 *.aps
+/libs/SFML/
 
 /x64/
 /Win32/
