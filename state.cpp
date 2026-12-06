@@ -21,7 +21,7 @@ void State::trigger(Action action)
 {
     auto settings = scene.settings();
     switch (action) {
-    case Action::toggle:
+    case Action::pause:
         if (finished()) {
             //replay the same demo if the last run was a demo
             const int previousCut = scheduledCut;
@@ -35,14 +35,34 @@ void State::trigger(Action action)
     case Action::reset:
         reset(settings);
         break;
-    case Action::cut:
+    case Action::cutNearCandy:
         if (canCut()) scene.severNearCandy();
         break;
+    case Action::cutMiddleRope:
+        if (canCut()) scene.severMiddleRope();
+        break;
+    case Action::cut3div4Rope:
+      if (canCut()) scene.sever3div4Rope();
+      break;
+    case Action::veryEarly:
+        reset({});
+        scheduledCut = rope::veryEarlyCutStep;
+        running = true;
+        break;
     case Action::early:
+        reset({});
+        scheduledCut = rope::earlyCutStep;
+        running = true;
+        break;
     case Action::accurate:
         //both demos start with the default rope length
         reset({});
-        scheduledCut = action == Action::early ? rope::earlyCutStep : rope::accurateCutStep;
+        scheduledCut = rope::accurateCutStep;
+        running = true;
+        break;
+    case Action::late:
+        reset({});
+        scheduledCut = rope::lateCutStep;
         running = true;
         break;
     case Action::shorter:

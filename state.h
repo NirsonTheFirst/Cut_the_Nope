@@ -5,7 +5,7 @@
 namespace game {
 
 enum class Action {
-    none, toggle, reset, cut, early, accurate, shorter, longer
+    none, pause, reset, cutNearCandy, cutMiddleRope, cut3div4Rope, veryEarly, early, accurate, late, shorter, longer
 };
 
 struct State {

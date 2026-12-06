@@ -6,9 +6,9 @@
 namespace rope {
 namespace {
 
-constexpr double minimumBounceSpeed = 0.15;
+constexpr double minimumBounceSpeed = 0.25;
 constexpr double bounceFactor = 0.25;
-constexpr double frictionFactor = 0.002;
+constexpr double frictionFactor = 0.2;
 constexpr double supportNormalY = -0.65;
 
 double dot(Vec a, Vec b)

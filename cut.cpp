@@ -66,4 +66,18 @@ void Scene::severNearCandy()
     sever(index);
 }
 
+void Scene::severMiddleRope()
+{
+  //short ropes can have fewer links than the usual cut offset
+  const auto index = links_.size() / 2 + 1;
+  sever(index);
+}
+
+void Scene::sever3div4Rope()
+{
+  //short ropes can have fewer links than the usual cut offset
+  const auto index = links_.size() / 4 + 1;
+  sever(index);
+}
+
 }

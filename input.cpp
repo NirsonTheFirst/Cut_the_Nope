@@ -14,11 +14,15 @@ Action keyAction(sf::Keyboard::Key key)
 {
     using Key = sf::Keyboard::Key;
     switch (key) {
-    case Key::Space: return Action::toggle;
+    case Key::Escape: return Action::pause;
     case Key::R: return Action::reset;
-    case Key::X: return Action::cut;
-    case Key::Num1: return Action::early;
-    case Key::Num2: return Action::accurate;
+    case Key::C: return Action::cutNearCandy;
+    case Key::V: return Action::cutMiddleRope;
+    case Key::B: return Action::cut3div4Rope;
+    case Key::Num1: return Action::veryEarly;
+    case Key::Num2: return Action::early;
+    case Key::Num3: return Action::accurate;
+    case Key::Num4: return Action::late;
     case Key::Hyphen:
     case Key::Subtract: return Action::shorter;
     case Key::Equal:

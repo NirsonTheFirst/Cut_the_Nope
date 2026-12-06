@@ -65,7 +65,7 @@ void drawLength(Painter& p, const rope::Scene& scene)
 
 game::Action buttonAt(rope::Vec p)
 {
-    if (contains(playButton, p)) return game::Action::toggle;
+    if (contains(playButton, p)) return game::Action::pause;
     if (contains(resetButton, p)) return game::Action::reset;
     return game::Action::none;
 }
@@ -96,7 +96,7 @@ void drawHud(Painter& p, const game::State& app, game::Action hovered)
     if (app.running) playLabel = "Pause";
     else if (app.finished()) playLabel = "Replay";
     else if (scene.steps() > 0) playLabel = "Resume";
-    drawButton(p, playButton, playLabel, hovered == game::Action::toggle ? sf::Color(0xE2E9AFFF) : sf::Color(0xCFDA95FF));
+    drawButton(p, playButton, playLabel, hovered == game::Action::pause ? sf::Color(0xE2E9AFFF) : sf::Color(0xCFDA95FF));
     drawButton(p, resetButton, "Reset", hovered == game::Action::reset ? sf::Color(0xF9DCA5FF) : sf::Color(0xFFF2D4FF));
     drawLength(p, scene);
     if (outcome) {

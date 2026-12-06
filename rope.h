@@ -27,8 +27,10 @@ inline constexpr double roomWidth = 9.0;
 inline constexpr double wallThickness = 0.30;
 inline constexpr double pitDepth = 5.15;
 inline constexpr double timeStep = 1.0 / 240.0;
+inline constexpr int veryEarlyCutStep = 13;
 inline constexpr int earlyCutStep = 132;
 inline constexpr int accurateCutStep = 250;
+inline constexpr int lateCutStep = 320;
 inline constexpr double minimumLength = 0.1f;
 inline constexpr double maximumLength = 5.0f;
 
@@ -71,6 +73,8 @@ public:
     bool sever(std::size_t index);
     bool swipe(Vec first, Vec last);
     void severNearCandy();
+    void severMiddleRope();
+    void sever3div4Rope();
 
     const Settings& settings() const { return settings_; }
     const std::vector<Particle>& particles() const { return particles_; }
