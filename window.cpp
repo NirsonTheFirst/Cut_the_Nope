@@ -27,12 +27,6 @@ double milliseconds(sf::Time time)
     return time.asMicroseconds() / 1000.0;
 }
 
-bool hasViewport(const sf::RenderWindow& window)
-{
-    const auto size = window.getViewport(window.getView()).size;
-    return size.x > 0 && size.y > 0;
-}
-
 void resizeView(sf::RenderWindow& window)
 {
     const auto [width, height] = window.getSize();
@@ -82,6 +76,7 @@ int runGame(const std::filesystem::path& executable)
             }
             if (event->is<sf::Event::Resized>()) {
                 resizeView(window);
+                sliders.invalidate();
             }
             if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
                 if (key->code == sf::Keyboard::Key::F3) {
@@ -95,7 +90,12 @@ int runGame(const std::filesystem::path& executable)
                     continue;
                 }
             }
-            if (!debug.handle(*event, window) && input.handle(*event, window, state, frame.blend())) {
+            if (debug.handle(*event, window)) {
+                if (event->is<sf::Event::MouseButtonPressed>()) input.cancelDrag();
+                continue;
+            }
+            if (input.handle(*event, window, state, frame.blend())) {
+                sliders.invalidate();
                 //drop the old frame time after a game action
                 frame.reset();
                 clock.restart();
@@ -105,7 +105,7 @@ int runGame(const std::filesystem::path& executable)
         input.finishFrame();
 
         //wait while the viewport is too small to draw
-        if (!hasViewport(window)) {
+        if (!view::hasViewport(window)) {
             sf::sleep(hiddenFrameTime);
             clock.restart();
             continue;

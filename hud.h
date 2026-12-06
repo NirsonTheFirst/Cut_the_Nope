@@ -3,7 +3,7 @@
 #include "rope.h"
 
 #include <SFML/Graphics/RenderTexture.hpp>
-#include <vector>
+#include <optional>
 
 namespace game { enum class Action; class State; }
 
@@ -14,13 +14,15 @@ class Assets;
 
 class SliderPanel {
 public:
+    void invalidate() { dirty_ = true; }
     void draw(sf::RenderTarget& target, Painter& painter, const Assets& assets, const rope::Scene& scene);
 
 private:
+    std::optional<sf::Vector2i> refresh(sf::RenderTarget& target, const Assets& assets, const rope::Scene& scene);
+
     sf::RenderTexture texture_;
-    sf::Vector2u failedSize_;
-    sf::FloatRect bounds_;
-    std::vector<double> values_;
+    std::optional<sf::Vector2i> position_;
+    bool dirty_ = true;
 };
 
 game::Action buttonAt(rope::Vec p);

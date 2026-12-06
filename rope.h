@@ -39,8 +39,8 @@ struct Range {
 
 inline constexpr Range gravityRange{0.0, 20.0};
 inline constexpr Range dampingRange{0.0, 1.0};
-inline constexpr Range segmentRange{0.04, 0.20};
-inline constexpr Range massRange{0.05, 12.50};
+inline constexpr Range segmentRange{0.01, 1.0};
+inline constexpr Range massRange{0.05, 40.0};
 inline constexpr Range angleRange{-1.50, 0.0};
 inline constexpr Range anchorXRange{1.00, 5.50};
 inline constexpr Range anchorYRange{0.45, 0.95};
@@ -77,10 +77,7 @@ struct Link {
 };
 
 struct Cut {
-    std::size_t link;
     int step;
-    Vec position;
-    Vec velocity;
     Vec ropePosition;
 };
 

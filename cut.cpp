@@ -10,11 +10,6 @@ constexpr double parallelTolerance = 1e-10;
 constexpr std::size_t cutLinksFromEnd = 3;
 constexpr std::size_t halfRope = 2;
 
-double dot(Vec a, Vec b)
-{
-    return a.x * b.x + a.y * b.y;
-}
-
 double cross(Vec a, Vec b)
 {
     return a.x * b.y - a.y * b.x;
@@ -31,7 +26,7 @@ bool Scene::sever(std::size_t index, double blend)
     if (!cut_) {
         //place the cut mark on the frame the player saw
         const Vec middle = (particles_[link.first].positionAt(blend) + particles_[link.second].positionAt(blend)) * 0.5;
-        cut_ = Cut{ index, steps_, candy().position, candy().velocity, middle };
+        cut_ = Cut{ steps_, middle };
     }
     return true;
 }
@@ -39,7 +34,7 @@ bool Scene::sever(std::size_t index, double blend)
 bool Scene::swipe(Vec first, Vec last, double blend)
 {
     const Vec stroke = last - first;
-    if (dot(stroke, stroke) < minimumSwipeLengthSquared) return false;
+    if (stroke.lengthSquared() < minimumSwipeLengthSquared) return false;
     std::optional<std::size_t> nearest;
     double best = std::numeric_limits<double>::infinity();
     for (std::size_t index = 0; index < links_.size(); ++index) {

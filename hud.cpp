@@ -105,58 +105,43 @@ void drawSliders(Painter& p, const rope::Scene& scene)
 
 }
 
-void SliderPanel::draw(sf::RenderTarget& target, Painter& painter, const Assets& assets, const rope::Scene& scene)
+std::optional<sf::Vector2i> SliderPanel::refresh(sf::RenderTarget& target, const Assets& assets, const rope::Scene& scene)
 {
     const auto first = target.mapCoordsToPixel({0.f, panelTop});
     const auto last = target.mapCoordsToPixel({width, panelBottom});
     const auto extent = last - first;
-    if (extent.x <= 0 || extent.y <= 0) return;
+    if (extent.x <= 0 || extent.y <= 0) return std::nullopt;
     const auto size = sf::Vector2u(extent);
-    if (failedSize_ == size) {
-        drawSliders(painter, scene);
-        return;
-    }
-
-    bool changed = values_.size() != sliders.size();
-    if (!changed) {
-        for (std::size_t i = 0; i < sliders.size(); ++i) {
-            if (sliderValue(sliders[i], scene.settings()) != values_[i]) {
-                changed = true;
-                break;
-            }
-        }
-    }
-
-    if (texture_.getSize() != size) {
-        values_.clear();
-        if (!texture_.resize(size)) {
-            failedSize_ = size;
-            drawSliders(painter, scene);
-            return;
-        }
-        changed = true;
+    if ((!position_ || texture_.getSize() != size) && !texture_.resize(size)) {
+        return std::nullopt;
     }
 
     const auto topLeft = target.mapPixelToCoords(first);
-    const sf::FloatRect bounds(topLeft, target.mapPixelToCoords(last) - topLeft);
-    //redraw the sliders when a value or their position in the view changes
-    changed = changed || bounds != bounds_;
-    if (changed) {
-        bounds_ = bounds;
-        texture_.setView(sf::View(bounds_));
-        texture_.clear(background);
-        Painter cachedPainter(texture_, assets);
-        drawSliders(cachedPainter, scene);
-        texture_.display();
-        values_.resize(sliders.size());
-        for (std::size_t i = 0; i < sliders.size(); ++i) values_[i] = sliderValue(sliders[i], scene.settings());
+    texture_.setView(sf::View(sf::FloatRect(topLeft, target.mapPixelToCoords(last) - topLeft)));
+    texture_.clear(background);
+    Painter cachedPainter(texture_, assets);
+    drawSliders(cachedPainter, scene);
+    texture_.display();
+    return first;
+}
+
+void SliderPanel::draw(sf::RenderTarget& target, Painter& painter, const Assets& assets, const rope::Scene& scene)
+{
+    //only rebuild the texture after an action or a window resize
+    if (dirty_) {
+        position_ = refresh(target, assets, scene);
+        dirty_ = false;
+    }
+    if (!position_) {
+        drawSliders(painter, scene);
+        return;
     }
 
     //draw at the same pixel size so the labels stay sharp
     const auto sceneView = target.getView();
     target.setView(sf::View(sf::FloatRect({0.f, 0.f}, sf::Vector2f(target.getSize()))));
     sf::Sprite sprite(texture_.getTexture());
-    sprite.setPosition(sf::Vector2f(first));
+    sprite.setPosition(sf::Vector2f(*position_));
     target.draw(sprite);
     target.setView(sceneView);
 }

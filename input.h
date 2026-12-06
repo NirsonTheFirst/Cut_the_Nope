@@ -9,6 +9,7 @@ namespace game {
 class Input {
 public:
     bool handle(const sf::Event& event, const sf::RenderWindow& window, State& state, double blend = 1.0);
+    void cancelDrag();
     void finishFrame();
     Action hovered(const sf::RenderWindow& window) const;
 

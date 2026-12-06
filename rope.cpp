@@ -11,7 +11,7 @@ constexpr double candyRadius = 0.145;
 constexpr double ropePointRadius = 0.023;
 constexpr double mouthOpenDistance = 0.95;
 constexpr double stoppedSpeed = 1e-5;
-constexpr double stoppedTime = 1.0;
+constexpr double stoppedTime = 7.0;
 
 double clampSetting(double value, Range range, double fallback)
 {
@@ -55,6 +55,8 @@ Scene::Scene(Settings input)
     const double largestAngle = std::asin(std::min(1.0, leftTravel / settings_.length));
     const double angle = std::max(settings_.startAngle, -largestAngle);
     const Vec direction{ std::sin(angle), std::cos(angle) };
+    particles_.reserve(count + 1);
+    links_.reserve(count);
     //start with a straight rope at an angle, with the candy on the last point
     for (std::size_t index = 0; index <= count; ++index) {
         const Vec position = anchor + direction * (length * index);

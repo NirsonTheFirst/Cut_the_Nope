@@ -2,6 +2,7 @@
 
 #include "rope.h"
 #include <SFML/Graphics/Color.hpp>
+#include <SFML/Graphics/RenderTarget.hpp>
 
 namespace view {
 
@@ -13,6 +14,12 @@ inline constexpr double pixelsPerMeter = 100;
 inline constexpr double fieldWidth = rope::roomWidth * pixelsPerMeter;
 inline constexpr double fieldHeight = rope::pitDepth * pixelsPerMeter;
 inline constexpr sf::Color background{243, 213, 164};
+
+inline bool hasViewport(const sf::RenderTarget& target)
+{
+    const auto size = target.getViewport(target.getView()).size;
+    return size.x > 0 && size.y > 0;
+}
 
 //the physics uses meters while the scene uses pixels
 inline rope::Vec toPixels(rope::Vec p)

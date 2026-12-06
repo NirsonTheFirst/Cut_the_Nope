@@ -110,6 +110,7 @@ void drawOverlay(Painter& p, sf::RenderWindow& window, const rope::Scene& scene,
     const auto size = sf::Vector2f(window.getSize());
     const auto first = sf::Vector2f(window.mapCoordsToPixel({sceneX, sceneY}));
     const auto last = sf::Vector2f(window.mapCoordsToPixel({sceneX + fieldWidth, sceneY + fieldHeight}));
+    if (last.x <= first.x || last.y <= first.y) return;
     auto overlayView = sceneView;
     //keep arrows and rope points inside the play area
     overlayView.setScissor({first.componentWiseDiv(size), (last - first).componentWiseDiv(size)});
@@ -188,9 +189,7 @@ bool Debug::handle(const sf::Event& event, const sf::RenderWindow& window)
 
     const auto* click = event.getIf<sf::Event::MouseButtonPressed>();
     if (!click || click->button != sf::Mouse::Button::Left) return false;
-    const auto viewport = window.getViewport(window.getView()).size;
-    if (viewport.x <= 0 || viewport.y <= 0 ||
-        !button.contains(window.mapPixelToCoords(click->position))) return false;
+    if (!hasViewport(window) || !button.contains(window.mapPixelToCoords(click->position))) return false;
     //keep this click from reaching the game controls
     enabled_ = !enabled_;
     return true;
@@ -198,8 +197,7 @@ bool Debug::handle(const sf::Event& event, const sf::RenderWindow& window)
 
 void Debug::draw(sf::RenderWindow& window, Painter& p, const rope::Scene& scene, double blend) const
 {
-    const auto size = window.getSize();
-    if (size.x == 0 || size.y == 0) return;
+    if (!hasViewport(window)) return;
 
     const bool hovered = button.contains(window.mapPixelToCoords(sf::Mouse::getPosition(window)));
     const sf::Color onFill = hovered ? sf::Color(0xCAEDE5FF) : sf::Color(0xADE0D5FF);
