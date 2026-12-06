@@ -18,10 +18,12 @@ double dot(Vec a, Vec b)
 
 void respondToContact(Vec& velocity, Vec incoming, Vec normal)
 {
+  //use the part of the incoming velocity that points into the surface
   const double approach = -dot(incoming, normal);
 
   if (approach <= 0.0) return;
 
+  //skip small bounces so the candy can settle
   const double rebound =
     approach > minimumBounceSpeed
     ? approach * bounceFactor
@@ -29,6 +31,7 @@ void respondToContact(Vec& velocity, Vec incoming, Vec normal)
 
   const double normalVelocity = dot(velocity, normal);
 
+  //keep the part of the velocity along the surface
   Vec tangent = velocity - normal * normalVelocity;
 
   velocity = tangent + normal * rebound;
@@ -39,6 +42,7 @@ void respondToContact(Vec& velocity, Vec incoming, Vec normal)
 
   if (tangentSpeed <= 0.0) return;
 
+  //limit friction so it cannot make the candy roll backward
   const double friction = std::min(
     tangentSpeed,
     frictionFactor * (approach + rebound)
@@ -86,6 +90,7 @@ Vec resolveRoom(Particle& point)
     const double right = roomWidth - wallThickness - point.radius;
     const double ceiling = wallThickness + point.radius;
     const auto [x, y] = point.position;
+    //leave the bottom open so the candy can fall out of the scene
     point.position = { std::clamp(x, left, right), std::max(y, ceiling) };
     return { x < left ? 1.0 : x > right ? -1.0 : 0.0,
         y < ceiling ? 1.0 : 0.0 };

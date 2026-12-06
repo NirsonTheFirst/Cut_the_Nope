@@ -1,6 +1,6 @@
 #include "window.h"
 
-int main(int, char* argv[])
+int wmain(int argc, wchar_t* argv[])
 {
-    return runGame(argv[0]);
+    return argc > 0 ? runGame(argv[0]) : 1;
 }

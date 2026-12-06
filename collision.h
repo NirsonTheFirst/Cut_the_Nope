@@ -4,11 +4,6 @@
 
 namespace rope {
 
-struct Contacts {
-    std::optional<Vec> platform;
-    Vec room;
-};
-
 std::optional<Vec> resolvePlatform(Particle& point);
 Vec resolveRoom(Particle& point);
 bool isSupport(Vec normal);

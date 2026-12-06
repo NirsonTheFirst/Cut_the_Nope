@@ -17,7 +17,6 @@ constexpr double startAngle = -0.97;
 constexpr Vec anchor{ 3.42, 0.54 };
 constexpr int minimumIterations = 4;
 constexpr int maximumIterations = 64;
-constexpr double mouthRadius = 0.20;
 constexpr double mouthOpenDistance = 0.95;
 constexpr double stoppedSpeed = 1e-5;
 constexpr double stoppedTime = 1.0;
@@ -37,10 +36,10 @@ void enforceLength(Particle& a, Particle& b, double limit)
 }
 
 Scene::Scene(Settings input)
-    : settings_{ std::clamp(input.length, minimumLength, maximumLength),
+    : settings_{ std::isnan(input.length) ? Settings{}.length : std::clamp(input.length, minimumLength, maximumLength),
         std::clamp(input.iterations, minimumIterations, maximumIterations) }
 {
-    //move the result slightly down so rounding does not add an extra link
+    //round up to get the link count and avoid an extra link from rounding errors
     const double segments = std::nextafter(settings_.length / segmentSize, 0.0);
     const auto count = static_cast<std::size_t>(std::ceil(segments));
     const double length = settings_.length / count;
@@ -64,23 +63,24 @@ void Scene::advance()
 {
     if (outcome_) return;
 
+    //predict positions, fix them, then get the new velocities
     predictPositions();
-    const Contacts contacts = solveConstraints();
-    updateVelocities(contacts);
-    updateCandy(contacts.platform && isSupport(*contacts.platform));
+    candyContacts_ = solveConstraints();
+    updateVelocities(candyContacts_);
+    updateCandy(candyContacts_.platform && isSupport(*candyContacts_.platform));
     measureStretch();
     ++steps_;
 }
 
 void Scene::predictPositions()
 {
-    //gravity changes the speed, and damping slowly reduces the swing
+    //damping slowly reduces the swing
     const double decay = std::exp(-damping * timeStep);
     for (std::size_t index = 1; index < particles_.size(); ++index) {
         auto& point = particles_[index];
         point.previous = point.position;
         point.velocity = point.velocity * decay + Vec{ 0.0, gravity * timeStep };
-        //use the new velocity to move the point
+        //semi-implicit euler uses the new velocity to move the point
         point.position = point.position + point.velocity * timeStep;
     }
 }
@@ -88,21 +88,21 @@ void Scene::predictPositions()
 Contacts Scene::solveConstraints()
 {
     Contacts candyContacts;
-    //the limits affect each other, so we check them several times
+    //fixing one link can stretch the next one, so repeat the corrections
     for (int pass = 0; pass < settings_.iterations; ++pass) {
         for (const auto& link : links_) {
             if (link.active) {
                 enforceLength(particles_[link.first], particles_[link.second], link.maximumLength);
             }
         }
-        //check the new positions and keep the points inside the room
+        //fix collisions after moving the points to fix link lengths
         for (std::size_t index = 1; index < particles_.size(); ++index) {
             auto& point = particles_[index];
             const auto platformNormal = resolvePlatform(point);
             const Vec roomNormal = resolveRoom(point);
 
             if (index != particles_.size() - 1) continue;
-            //remember contacts even after the position has been fixed
+            //save contacts from all passes for bounce and friction
             if (platformNormal) candyContacts.platform = platformNormal;
             if (roomNormal.x) candyContacts.room.x = roomNormal.x;
             if (roomNormal.y) candyContacts.room.y = roomNormal.y;
@@ -113,9 +113,9 @@ Contacts Scene::solveConstraints()
 
 void Scene::updateVelocities(const Contacts& candyContacts)
 {
-    //update each velocity using the position after all the corrections
     for (std::size_t index = 1; index < particles_.size(); ++index) {
         auto& point = particles_[index];
+        //use the incoming velocity for bounce and the corrected motion for sliding
         const Vec incoming = point.velocity;
         point.velocity = (point.position - point.previous) * (1.0 / timeStep);
         if (index == particles_.size() - 1) respondToContacts(point.velocity, incoming, candyContacts);
@@ -126,14 +126,14 @@ void Scene::updateCandy(bool onPlatform)
 {
     const auto& sweet = candy();
     if (onPlatform) {
-        //turn the candy as it moves along the platform
+        //rolling angle is the distance moved divided by the radius
         candyAngle_ += (sweet.position.x - sweet.previous.x) / sweet.radius;
     }
 
     if (cut_) {
-        //wait until the candy has almost no speed before calling a stopped roll a miss
+        //count how long the candy stays almost still on the platform
         stoppedSteps_ = onPlatform && sweet.velocity.length() < stoppedSpeed ? stoppedSteps_ + 1 : 0;
-        //the platform can change the path but only the mouth can catch the candy
+        //the candy is caught when its center enters the mouth circle
         if ((sweet.position - mouth).length() <= mouthRadius) {
             outcome_ = Outcome::hit;
         } else if (sweet.position.y - sweet.radius >= pitDepth || stoppedSteps_ * timeStep >= stoppedTime) {
@@ -144,7 +144,7 @@ void Scene::updateCandy(bool onPlatform)
 
 void Scene::measureStretch()
 {
-    //track how much the longest stretch goes over the link's limit
+    //measure the largest stretch as a fraction of the link length
     maximumStretch_ = 0.0;
     for (const auto& link : links_) {
         if (!link.active) continue;

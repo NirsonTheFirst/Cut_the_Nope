@@ -2,7 +2,7 @@
 
 #include "rope.h"
 
-namespace game { enum class Action; struct State; }
+namespace game { enum class Action; class State; }
 
 namespace view {
 

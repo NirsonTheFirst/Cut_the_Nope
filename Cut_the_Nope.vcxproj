@@ -89,7 +89,7 @@
     </ClCompile>
     <Link xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
       <SubSystem>Windows</SubSystem>
-      <EntryPointSymbol>mainCRTStartup</EntryPointSymbol>
+      <EntryPointSymbol>wmainCRTStartup</EntryPointSymbol>
       <AdditionalLibraryDirectories>$(SfmlDir)lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>sfml-graphics$(SfmlSuffix).lib;sfml-window$(SfmlSuffix).lib;sfml-system$(SfmlSuffix).lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
@@ -101,6 +101,7 @@
     <ClCompile Include="state.cpp" />
     <ClCompile Include="scene.cpp" />
     <ClCompile Include="hud.cpp" />
+    <ClCompile Include="debug.cpp" />
     <ClCompile Include="painter.cpp" />
     <ClCompile Include="assets.cpp" />
     <ClCompile Include="rope.cpp" />
@@ -114,6 +115,7 @@
     <ClInclude Include="collision.h" />
     <ClInclude Include="scene.h" />
     <ClInclude Include="hud.h" />
+    <ClInclude Include="debug.h" />
     <ClInclude Include="layout.h" />
     <ClInclude Include="painter.h" />
   </ItemGroup>

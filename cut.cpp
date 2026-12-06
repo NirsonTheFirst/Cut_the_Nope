@@ -8,6 +8,8 @@ namespace {
 constexpr double minimumSwipeLengthSquared = 1e-10;
 constexpr double parallelTolerance = 1e-10;
 constexpr std::size_t cutLinksFromEnd = 3;
+constexpr std::size_t halfRope = 2;
+constexpr std::size_t quarterRope = 4;
 
 double dot(Vec a, Vec b)
 {
@@ -23,9 +25,9 @@ double cross(Vec a, Vec b)
 
 bool Scene::sever(std::size_t index)
 {
-    if (index >= links_.size() || !links_[index].active) return false;
+    if (outcome_ || index >= links_.size() || !links_[index].active) return false;
     auto& link = links_[index];
-    //turn off one link so both parts can keep moving
+    //remove the link and keep the velocities on both sides
     link.active = false;
     if (!cut_) {
         const Vec middle = (particles_[link.first].position + particles_[link.second].position) * 0.5;
@@ -48,6 +50,7 @@ bool Scene::swipe(Vec first, Vec last)
         //find where the mouse path crosses this link
         const double denominator = cross(stroke, edge);
         if (std::abs(denominator) < parallelTolerance) continue;
+        //values between zero and one are inside each segment
         const double alongStroke = cross(a - first, edge) / denominator;
         const double alongLink = cross(a - first, stroke) / denominator;
         //keep the first link crossed along the mouse path
@@ -68,16 +71,13 @@ void Scene::severNearCandy()
 
 void Scene::severMiddleRope()
 {
-  //short ropes can have fewer links than the usual cut offset
-  const auto index = links_.size() / 2 + 1;
-  sever(index);
+    sever(links_.size() / halfRope);
 }
 
-void Scene::sever3div4Rope()
+void Scene::severUpperRope()
 {
-  //short ropes can have fewer links than the usual cut offset
-  const auto index = links_.size() / 4 + 1;
-  sever(index);
+    //cut about a quarter of the way down from the anchor
+    sever(links_.size() / quarterRope);
 }
 
 }

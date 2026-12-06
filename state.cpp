@@ -1,102 +1,125 @@
 #include "state.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace game {
 namespace {
 
 constexpr double keyboardLengthStep = 0.10;
 constexpr double centimetersPerMeter = 100.0;
+constexpr int veryEarlyCutStep = 13;
+constexpr int earlyCutStep = 132;
+constexpr int accurateCutStep = 250;
+constexpr int lateCutStep = 320;
 
 }
 
 void State::reset(rope::Settings settings)
 {
-    scene = rope::Scene(settings);
-    running = false;
-    scheduledCut = 0;
+    scene_ = rope::Scene(settings);
+    running_ = false;
+    scheduledCut_.reset();
 }
 
-void State::trigger(Action action)
+void State::startDemo(int cutStep)
 {
-    auto settings = scene.settings();
+    //each demo starts from the same rope length and angle
+    reset({});
+    scheduledCut_ = cutStep;
+    running_ = true;
+}
+
+bool State::trigger(Action action)
+{
+    const auto settings = scene_.settings();
     switch (action) {
     case Action::pause:
         if (finished()) {
             //replay the same demo if the last run was a demo
-            const int previousCut = scheduledCut;
-            reset(settings);
-            scheduledCut = previousCut;
-            running = true;
+            if (scheduledCut_) {
+                startDemo(*scheduledCut_);
+            } else {
+                reset(settings);
+                running_ = true;
+            }
         } else {
-            running = !running;
+            running_ = !running_;
         }
         break;
     case Action::reset:
         reset(settings);
         break;
     case Action::cutNearCandy:
-        if (canCut()) scene.severNearCandy();
+        if (!canCut()) return false;
+        scene_.severNearCandy();
         break;
     case Action::cutMiddleRope:
-        if (canCut()) scene.severMiddleRope();
+        if (!canCut()) return false;
+        scene_.severMiddleRope();
         break;
-    case Action::cut3div4Rope:
-      if (canCut()) scene.sever3div4Rope();
-      break;
+    case Action::cutUpperRope:
+        if (!canCut()) return false;
+        scene_.severUpperRope();
+        break;
     case Action::veryEarly:
-        reset({});
-        scheduledCut = rope::veryEarlyCutStep;
-        running = true;
+        startDemo(veryEarlyCutStep);
         break;
     case Action::early:
-        reset({});
-        scheduledCut = rope::earlyCutStep;
-        running = true;
+        startDemo(earlyCutStep);
         break;
     case Action::accurate:
-        //both demos start with the default rope length
-        reset({});
-        scheduledCut = rope::accurateCutStep;
-        running = true;
+        startDemo(accurateCutStep);
         break;
     case Action::late:
-        reset({});
-        scheduledCut = rope::lateCutStep;
-        running = true;
+        startDemo(lateCutStep);
         break;
     case Action::shorter:
     case Action::longer:
-        setLength(settings.length + (action == Action::longer ? keyboardLengthStep : -keyboardLengthStep));
-        break;
+        return setLength(settings.length + (action == Action::longer ? keyboardLengthStep : -keyboardLengthStep));
     case Action::none:
-        break;
+        return false;
     }
+    return true;
 }
 
-void State::setLength(double length)
+bool State::setLength(double length)
 {
-    auto settings = scene.settings();
-    length = std::clamp(std::round(length * centimetersPerMeter) / centimetersPerMeter,
-        rope::minimumLength, rope::maximumLength);
-    if (length == settings.length) return;
+    if (!std::isfinite(length)) return false;
+    auto settings = scene_.settings();
+    length = std::clamp(length, rope::minimumLength, rope::maximumLength);
+    length = std::round(length * centimetersPerMeter) / centimetersPerMeter;
+    if (length == settings.length) return false;
     settings.length = length;
-    //build a new rope when the length changes
+    //build a new rope because the number of links can change
     reset(settings);
+    return true;
+}
+
+bool State::canCut() const
+{
+    return running_ && !scheduledCut_ && !scene_.cut();
+}
+
+bool State::swipe(rope::Vec first, rope::Vec last)
+{
+    return canCut() && scene_.swipe(first, last);
 }
 
 bool State::finished() const
 {
-    return scene.outcome().has_value();
+    return scene_.outcome().has_value();
 }
 
 void State::advance()
 {
-    if (scene.steps() == scheduledCut && scheduledCut != 0 && !scene.cut()) {
-        scene.severNearCandy();
+    if (!running_) return;
+    //cut on a fixed physics step so the demo repeats the same motion
+    if (scheduledCut_ == scene_.steps()) {
+        scene_.severNearCandy();
     }
-    scene.advance();
-    if (finished()) running = false;
+    scene_.advance();
+    if (finished()) running_ = false;
 }
 
 }

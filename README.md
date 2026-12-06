@@ -6,8 +6,6 @@ Course project for Physical Process Modeling.
 
 ![The candy rolls into Om Nom's mouth, then falls into the pit on the next try](./Cut_the_Nope.gif)
 
-Press **1** to see a miss or **2** to see a hit.
-
 ## Play on Windows
 
 Download `Cut_the_Nope_SFML_Windows_x64.zip` from [Releases](https://github.com/NirsonTheFirst/Cut_the_Nope/releases). Extract it and run `Cut_the_Nope.exe`.
@@ -24,10 +22,12 @@ The build copies the SFML DLLs and game assets next to the executable.
 ## Controls
 
 - **Left mouse button + drag** cuts the rope.
-- **Space** starts, pauses, or resumes the simulation.
+- **Space** or **Esc** starts, pauses, or resumes the simulation.
 - **R** resets the scene.
-- **X** cuts the rope near the candy.
-- **Slider** or **+ / -** changes the rope length.
+- **C** or **X** cuts near the candy, **V** cuts in the middle, and **B** cuts near the anchor.
+- **1–4** run demos with different cut times.
+- **Slider** or **+ / -** changes the rope length from 0.10 to 3.80 m.
+- **Debug** or **D** shows rope points, collision borders, the mouth hit zone, and arrows for velocity and contact normals.
 
 ## Credits
 

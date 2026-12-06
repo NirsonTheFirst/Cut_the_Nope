@@ -86,14 +86,14 @@ double ropeLengthAt(double x)
 
 void drawHud(Painter& p, const game::State& app, game::Action hovered)
 {
-    const auto& scene = app.scene;
+    const auto& scene = app.scene();
     const auto outcome = scene.outcome();
     p.sprite(Assets::candy, 33, 29, 38, 38);
     p.text(83, 27, "Cut the Nope", 35, darkText, true);
     p.text(424, 27, "Time", 15, muted);
     p.text(424, 45, decimal(scene.seconds()) + " s", 22, darkText, true);
     const char* playLabel = "Start";
-    if (app.running) playLabel = "Pause";
+    if (app.running()) playLabel = "Pause";
     else if (app.finished()) playLabel = "Replay";
     else if (scene.steps() > 0) playLabel = "Resume";
     drawButton(p, playButton, playLabel, hovered == game::Action::pause ? sf::Color(0xE2E9AFFF) : sf::Color(0xCFDA95FF));

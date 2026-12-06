@@ -14,11 +14,13 @@ Action keyAction(sf::Keyboard::Key key)
 {
     using Key = sf::Keyboard::Key;
     switch (key) {
-    case Key::Escape: return Action::pause;
+    case Key::Escape:
+    case Key::Space: return Action::pause;
     case Key::R: return Action::reset;
-    case Key::C: return Action::cutNearCandy;
+    case Key::C:
+    case Key::X: return Action::cutNearCandy;
     case Key::V: return Action::cutMiddleRope;
-    case Key::B: return Action::cut3div4Rope;
+    case Key::B: return Action::cutUpperRope;
     case Key::Num1: return Action::veryEarly;
     case Key::Num2: return Action::early;
     case Key::Num3: return Action::accurate;
@@ -41,18 +43,18 @@ rope::Vec pointerPosition(const sf::RenderWindow& window, sf::Vector2i pixel)
 
 bool Input::trigger(Action action, State& state)
 {
-    if (action == Action::none) return false;
-    state.trigger(action);
+    if (!state.trigger(action)) return false;
     drag_ = Drag::none;
     return true;
 }
 
 bool Input::press(rope::Vec position, State& state)
 {
-    if (trigger(view::buttonAt(position), state)) return true;
+    const Action button = view::buttonAt(position);
+    if (button != Action::none) return trigger(button, state);
     if (view::isOnLengthSlider(position)) {
         drag_ = Drag::length;
-        move(position, state);
+        return move(position, state);
     } else if (view::isInScene(position) && state.canCut()) {
         drag_ = Drag::cut;
         previousPointer_ = view::toWorld(position);
@@ -60,20 +62,24 @@ bool Input::press(rope::Vec position, State& state)
     return false;
 }
 
-void Input::move(rope::Vec position, State& state)
+bool Input::move(rope::Vec position, State& state)
 {
-    if (drag_ == Drag::length) state.setLength(view::ropeLengthAt(position.x));
+    if (drag_ == Drag::length) return state.setLength(view::ropeLengthAt(position.x));
     if (drag_ == Drag::cut) {
         //check the path between the last two mouse positions
         const auto next = view::toWorld(position);
-        if (state.scene.swipe(previousPointer_, next)) drag_ = Drag::none;
+        const bool cut = state.swipe(previousPointer_, next);
+        if (cut) drag_ = Drag::none;
         previousPointer_ = next;
+        return cut;
     }
+    return false;
 }
 
 bool Input::handle(const sf::Event& event, const sf::RenderWindow& window, State& state)
 {
-    if (event.is<sf::Event::FocusLost>()) {
+    //a resize changes the mapping from the mouse to the scene
+    if (event.is<sf::Event::FocusLost>() || event.is<sf::Event::Resized>()) {
         drag_ = Drag::none;
     } else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
         return trigger(keyAction(key->code), state);
@@ -82,11 +88,12 @@ bool Input::handle(const sf::Event& event, const sf::RenderWindow& window, State
             return press(pointerPosition(window, click->position), state);
         }
     } else if (const auto* motion = event.getIf<sf::Event::MouseMoved>()) {
-        move(pointerPosition(window, motion->position), state);
+        return move(pointerPosition(window, motion->position), state);
     } else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>()) {
         if (release->button == sf::Mouse::Button::Left) {
-            move(pointerPosition(window, release->position), state);
+            const bool changed = move(pointerPosition(window, release->position), state);
             drag_ = Drag::none;
+            return changed;
         }
     }
     return false;

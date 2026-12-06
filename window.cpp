@@ -1,6 +1,7 @@
 #include "window.h"
 
 #include "assets.h"
+#include "debug.h"
 #include "hud.h"
 #include "input.h"
 #include "layout.h"
@@ -35,8 +36,9 @@ void resizeView(sf::RenderWindow& window)
 
 }
 
-int runGame(const char* executable)
+int runGame(const std::filesystem::path& executable)
 {
+    //look for assets next to the executable
     const auto folder = std::filesystem::absolute(executable).parent_path() / "assets";
     sf::RenderWindow window(sf::VideoMode({view::width, view::height}), "Cut the Nope");
     view::Assets assets;
@@ -53,6 +55,7 @@ int runGame(const char* executable)
     sf::Clock clock;
     double accumulator = 0;
     game::Input input;
+    view::Debug debug;
 
     while (window.isOpen()) {
         while (const auto event = window.pollEvent()) {
@@ -62,7 +65,9 @@ int runGame(const char* executable)
             }
             if (event->is<sf::Event::Resized>()) {
                 resizeView(window);
-            } else if (input.handle(*event, window, state)) {
+            }
+            if (!debug.handle(*event, window) && input.handle(*event, window, state)) {
+                //drop the old frame time after a game action
                 accumulator = 0;
                 clock.restart();
             }
@@ -71,18 +76,19 @@ int runGame(const char* executable)
         input.finishFrame();
 
         const double elapsed = std::min<double>(clock.restart().asSeconds(), maximumFrameTime);
-        if (state.running) accumulator += elapsed;
+        if (state.running()) accumulator += elapsed;
 
-        //run the physics at 240 hz even though we draw at 60 fps
-        while (state.running && accumulator >= rope::timeStep) {
+        //use fixed steps for physics even when the frame time changes
+        while (state.running() && accumulator >= rope::timeStep) {
             state.advance();
             accumulator -= rope::timeStep;
         }
 
         window.clear(view::background);
         view::Painter painter(window, assets);
-        view::drawScene(painter, state.scene);
+        view::drawScene(painter, state.scene());
         view::drawHud(painter, state, input.hovered(window));
+        debug.draw(window, painter, state.scene());
         window.display();
     }
     return 0;

@@ -20,19 +20,17 @@ struct Rect {
     double x, y, width, height;
 };
 
-//scene sizes are in meters, and positive Y points down
+//scene sizes are in meters and positive y points down
 inline constexpr Rect platform{ 5.95, 3.90, 2.45, 0.18 };
 inline constexpr Vec mouth{ 7.98, platform.y - 0.25 };
+inline constexpr double mouthRadius = 0.20;
 inline constexpr double roomWidth = 9.0;
 inline constexpr double wallThickness = 0.30;
 inline constexpr double pitDepth = 5.15;
 inline constexpr double timeStep = 1.0 / 240.0;
-inline constexpr int veryEarlyCutStep = 13;
-inline constexpr int earlyCutStep = 132;
-inline constexpr int accurateCutStep = 250;
-inline constexpr int lateCutStep = 320;
-inline constexpr double minimumLength = 0.1f;
-inline constexpr double maximumLength = 5.0f;
+inline constexpr double minimumLength = 0.10;
+//leave room to swing past the platform even when the rope stretches
+inline constexpr double maximumLength = 3.80;
 
 struct Settings {
     double length = 2.65;
@@ -47,7 +45,7 @@ struct Particle {
     double radius;
 };
 
-//a link limits the distance between two points
+//a link stops two points from moving too far apart
 struct Link {
     std::size_t first, second;
     double maximumLength;
@@ -64,7 +62,10 @@ struct Cut {
 
 enum class Outcome { hit, miss };
 
-struct Contacts;
+struct Contacts {
+    std::optional<Vec> platform;
+    Vec room; //store the wall and ceiling normals on separate axes
+};
 
 class Scene {
 public:
@@ -74,7 +75,7 @@ public:
     bool swipe(Vec first, Vec last);
     void severNearCandy();
     void severMiddleRope();
-    void sever3div4Rope();
+    void severUpperRope();
 
     const Settings& settings() const { return settings_; }
     const std::vector<Particle>& particles() const { return particles_; }
@@ -87,6 +88,7 @@ public:
     std::optional<Outcome> outcome() const { return outcome_; }
     bool mouthOpen() const;
     double candyAngle() const { return candyAngle_; }
+    const Contacts& candyContacts() const { return candyContacts_; }
 
 private:
     void predictPositions();
@@ -102,6 +104,7 @@ private:
     double maximumStretch_ = 0.0;
     std::optional<Cut> cut_;
     std::optional<Outcome> outcome_;
+    Contacts candyContacts_;
     double candyAngle_ = 0.0;
     int stoppedSteps_ = 0;
 };

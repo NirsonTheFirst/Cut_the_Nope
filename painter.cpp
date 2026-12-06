@@ -61,7 +61,7 @@ void Painter::line(rope::Vec a, rope::Vec b, double thickness, sf::Color color)
 void Painter::text(double x, double y, const std::string& label, unsigned size, sf::Color color,
     bool bold, bool centered)
 {
-    //draw letters at their real pixel size so resizing the view does not blur them
+    //draw text in window pixels to keep it sharp when the window is resized
     const auto pixelSize = static_cast<unsigned>(std::max(1.f, std::round(size * textScale_)));
     const auto pixel = target_.mapCoordsToPixel(point(x, y), sceneView_);
     sf::Text text(assets_.font(), label, pixelSize);
@@ -70,9 +70,10 @@ void Painter::text(double x, double y, const std::string& label, unsigned size, 
     const auto bounds = text.getLocalBounds();
     const float left = centered ? bounds.position.x + bounds.size.x / 2 : 0;
     text.setPosition({std::round(pixel.x - left), std::round(pixel.y - bounds.position.y)});
+    const auto previousView = target_.getView();
     target_.setView(pixelView_);
     target_.draw(text);
-    target_.setView(sceneView_);
+    target_.setView(previousView);
 }
 
 void Painter::sprite(Assets::Sprite id, double x, double y, double w, double h, double angle)

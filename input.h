@@ -17,7 +17,7 @@ private:
 
     bool trigger(Action action, State& state);
     bool press(rope::Vec position, State& state);
-    void move(rope::Vec position, State& state);
+    bool move(rope::Vec position, State& state);
 
     Drag drag_ = Drag::none;
     rope::Vec previousPointer_;

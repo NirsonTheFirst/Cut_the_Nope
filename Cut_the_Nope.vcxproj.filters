@@ -60,6 +60,12 @@
     <ClInclude Include="hud.h">
       <Filter>Graphics</Filter>
     </ClInclude>
+    <ClCompile Include="debug.cpp">
+      <Filter>Graphics</Filter>
+    </ClCompile>
+    <ClInclude Include="debug.h">
+      <Filter>Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="layout.h">
       <Filter>Graphics</Filter>
     </ClInclude>
