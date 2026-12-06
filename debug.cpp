@@ -69,10 +69,10 @@ void drawArrow(Painter& p, rope::Vec start, rope::Vec delta, sf::Color color)
     p.line(base - side, end, 2.5, color);
 }
 
-void drawCandyDebug(Painter& p, sf::RenderTarget& target, const rope::Scene& scene)
+void drawCandyDebug(Painter& p, sf::RenderTarget& target, const rope::Scene& scene, double blend)
 {
     const auto& candy = scene.candy();
-    const auto center = toPixels(candy.position);
+    const auto center = toPixels(candy.positionAt(blend));
     const double radius = candy.radius * pixelsPerMeter;
     drawRing(target, center, radius, colliders);
     drawArrow(p, center, candy.velocity * velocityScale, velocity);
@@ -104,7 +104,7 @@ void drawLegend(Painter& p, const rope::Scene& scene, std::size_t activeLinks)
     p.text(714, 196, "Contact normal", 15, sf::Color(0xFF91B7FF));
 }
 
-void drawOverlay(Painter& p, sf::RenderWindow& window, const rope::Scene& scene)
+void drawOverlay(Painter& p, sf::RenderWindow& window, const rope::Scene& scene, double blend)
 {
     const auto sceneView = window.getView();
     const auto size = sf::Vector2f(window.getSize());
@@ -120,19 +120,63 @@ void drawOverlay(Painter& p, sf::RenderWindow& window, const rope::Scene& scene)
     std::size_t activeLinks = 0;
     for (const auto& link : scene.links()) {
         if (!link.active) continue;
-        p.line(toPixels(particles[link.first].position), toPixels(particles[link.second].position), 2, links);
+        p.line(toPixels(particles[link.first].positionAt(blend)), toPixels(particles[link.second].positionAt(blend)), 2, links);
         ++activeLinks;
     }
 
     for (std::size_t i = 0; i + 1 < particles.size(); ++i) {
-        const auto point = toPixels(particles[i].position);
+        const auto point = toPixels(particles[i].positionAt(blend));
         p.circle(point.x, point.y, i == 0 ? 4 : 2.5f, i == 0 ? velocity : points);
     }
-    if (!scene.outcome()) drawCandyDebug(p, window, scene);
+    if (!scene.outcome()) drawCandyDebug(p, window, scene, blend);
     window.setView(sceneView);
     drawLegend(p, scene, activeLinks);
 }
 
+}
+
+void FrameStats::reset()
+{
+    //start a fresh timing sample when vsync changes
+    total_ = {};
+    average_ = {};
+    longest_ = 0;
+    worst_ = 0;
+    count_ = 0;
+}
+
+void FrameStats::record(FrameTimes times)
+{
+    total_.frame += times.frame;
+    total_.physics += times.physics;
+    total_.draw += times.draw;
+    total_.present += times.present;
+    longest_ = std::max(longest_, times.frame);
+    ++count_;
+
+    //update twice a second so the numbers are easy to read
+    if (total_.frame < 500) return;
+    average_ = {total_.frame / count_, total_.physics / count_, total_.draw / count_, total_.present / count_};
+    worst_ = longest_;
+    total_ = {};
+    longest_ = 0;
+    count_ = 0;
+}
+
+void FrameStats::draw(Painter& painter, bool vsync) const
+{
+    if (!visible_ || average_.frame <= 0) return;
+    std::ostringstream text;
+    text.imbue(std::locale::classic());
+    text << std::fixed << std::setprecision(1);
+    painter.rectangle(40, 108, 346, 74, sf::Color(0x302722EA));
+    text << 1000 / average_.frame << " FPS  /  " << average_.frame << " ms  /  max " << worst_ << " ms";
+    painter.text(49, 117, text.str(), 16, sf::Color::White);
+    text.str("");
+    text << "Physics " << average_.physics << "  /  Draw " << average_.draw
+         << "  /  Present " << average_.present << " ms";
+    painter.text(49, 139, text.str(), 16, sf::Color::White);
+    painter.text(49, 160, vsync ? "VSync on  /  F4 to switch" : "VSync off  /  F4 to switch", 15, sf::Color::White);
 }
 
 bool Debug::handle(const sf::Event& event, const sf::RenderWindow& window)
@@ -143,14 +187,16 @@ bool Debug::handle(const sf::Event& event, const sf::RenderWindow& window)
     }
 
     const auto* click = event.getIf<sf::Event::MouseButtonPressed>();
-    if (!click || click->button != sf::Mouse::Button::Left ||
+    if (!click || click->button != sf::Mouse::Button::Left) return false;
+    const auto viewport = window.getViewport(window.getView()).size;
+    if (viewport.x <= 0 || viewport.y <= 0 ||
         !button.contains(window.mapPixelToCoords(click->position))) return false;
     //keep this click from reaching the game controls
     enabled_ = !enabled_;
     return true;
 }
 
-void Debug::draw(sf::RenderWindow& window, Painter& p, const rope::Scene& scene) const
+void Debug::draw(sf::RenderWindow& window, Painter& p, const rope::Scene& scene, double blend) const
 {
     const auto size = window.getSize();
     if (size.x == 0 || size.y == 0) return;
@@ -164,7 +210,7 @@ void Debug::draw(sf::RenderWindow& window, Painter& p, const rope::Scene& scene)
     p.rectangle(x + 1, y + 1, w - 2, h - 2, enabled_ ? onFill : offFill);
     p.text(x + w * 0.5, y + 9, enabled_ ? "Debug on" : "Debug", 19, sf::Color(0x492B27FF), true, true);
 
-    if (enabled_) drawOverlay(p, window, scene);
+    if (enabled_) drawOverlay(p, window, scene, blend);
 }
 
 }

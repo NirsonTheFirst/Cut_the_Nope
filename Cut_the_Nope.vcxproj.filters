@@ -21,6 +21,12 @@
     <ClInclude Include="window.h">
       <Filter>Game</Filter>
     </ClInclude>
+    <ClCompile Include="frame.cpp">
+      <Filter>Game</Filter>
+    </ClCompile>
+    <ClInclude Include="frame.h">
+      <Filter>Game</Filter>
+    </ClInclude>
     <ClCompile Include="state.cpp">
       <Filter>Game</Filter>
     </ClCompile>

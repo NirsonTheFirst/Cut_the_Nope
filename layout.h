@@ -6,7 +6,7 @@
 namespace view {
 
 inline constexpr unsigned width = 960;
-inline constexpr unsigned height = 728;
+inline constexpr unsigned height = 815;
 inline constexpr double sceneX = 30;
 inline constexpr double sceneY = 98;
 inline constexpr double pixelsPerMeter = 100;

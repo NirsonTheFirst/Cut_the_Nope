@@ -19,6 +19,16 @@ sf::Vector2f point(double x, double y)
     return {static_cast<float>(x), static_cast<float>(y)};
 }
 
+void appendQuad(std::vector<sf::Vertex>& vertices, rope::Vec a, rope::Vec b, rope::Vec c, rope::Vec d,
+    float width, float top, float bottom)
+{
+    const sf::Vertex first{point(a.x, a.y), sf::Color::White, {0, top}};
+    const sf::Vertex second{point(b.x, b.y), sf::Color::White, {width, top}};
+    const sf::Vertex third{point(c.x, c.y), sf::Color::White, {width, bottom}};
+    const sf::Vertex fourth{point(d.x, d.y), sf::Color::White, {0, bottom}};
+    vertices.insert(vertices.end(), {first, second, third, first, third, fourth});
+}
+
 }
 
 Painter::Painter(sf::RenderTarget& target, const Assets& assets)
@@ -104,22 +114,39 @@ void Painter::backdrop(double x, double y, double w, double h)
     target_.draw(sprite);
 }
 
-void Painter::ropeSegment(rope::Vec a, rope::Vec b)
+void Painter::tiles(Assets::Sprite id, const std::vector<rope::Rect>& rects)
 {
-    const auto delta = b - a;
-    const double length = delta.length();
-    if (length < minimumDrawnLink) return;
-    //overlap the ends of the rope links to hide small gaps
-    const auto start = a - delta * (linkOverlap / length);
+    const auto& texture = assets_.get(id);
+    const auto size = sf::Vector2f(texture.getSize());
+    std::vector<sf::Vertex> vertices;
+    vertices.reserve(rects.size() * 6);
+    //draw tiles with the same texture in one call
+    for (const auto& [x, y, w, h] : rects) {
+        appendQuad(vertices, {x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}, size.x, 0, size.y);
+    }
+    target_.draw(vertices.data(), vertices.size(), sf::PrimitiveType::Triangles, sf::RenderStates(&texture));
+}
+
+void Painter::ropeSegments(const std::vector<Segment>& segments)
+{
     const auto& texture = assets_.get(Assets::ropeTile);
-    const int textureWidth = static_cast<int>(texture.getSize().x);
-    sf::Sprite sprite(texture, {{0, ropeTextureTop}, {textureWidth, ropeTextureHeight}});
-    sprite.setOrigin(point(textureWidth / 2.0, 0));
-    sprite.setPosition(point(start.x, start.y));
-    sprite.setScale(point(ropeWidth / textureWidth, (length + 2 * linkOverlap) / ropeTextureHeight));
-    //turn the long side of the sprite along the link
-    sprite.setRotation(sf::radians(static_cast<float>(std::atan2(delta.y, delta.x))) - sf::degrees(90.f));
-    target_.draw(sprite);
+    const auto textureWidth = static_cast<float>(texture.getSize().x);
+    std::vector<sf::Vertex> vertices;
+    vertices.reserve(segments.size() * 6);
+    //draw all rope segments with one texture and one draw call
+    for (const auto& [a, b] : segments) {
+        const auto delta = b - a;
+        const double length = delta.length();
+        if (length < minimumDrawnLink) continue;
+        const auto direction = delta * (1.0 / length);
+        const rope::Vec side{-direction.y * ropeWidth / 2, direction.x * ropeWidth / 2};
+        //overlap the ends of the rope links to hide small gaps
+        const auto start = a - direction * linkOverlap;
+        const auto end = b + direction * linkOverlap;
+        appendQuad(vertices, start + side, start - side, end - side, end + side,
+            textureWidth, ropeTextureTop, ropeTextureTop + ropeTextureHeight);
+    }
+    target_.draw(vertices.data(), vertices.size(), sf::PrimitiveType::Triangles, sf::RenderStates(&texture));
 }
 
 }

@@ -8,6 +8,7 @@ namespace {
 
 constexpr double keyboardLengthStep = 0.10;
 constexpr double centimetersPerMeter = 100.0;
+constexpr int ticksPerStep = 12;
 constexpr int veryEarlyCutStep = 13;
 constexpr int earlyCutStep = 132;
 constexpr int accurateCutStep = 250;
@@ -48,7 +49,13 @@ bool State::trigger(Action action)
         }
         break;
     case Action::reset:
-        reset(settings);
+        reset({});
+        break;
+    case Action::step:
+        if (finished()) return false;
+        //advance by 50 ms using the same small steps as normal play
+        running_ = false;
+        for (int i = 0; i < ticksPerStep && !finished(); ++i) tick();
         break;
     case Action::cutNearCandy:
         if (!canCut()) return false;
@@ -98,12 +105,17 @@ bool State::setLength(double length)
 
 bool State::canCut() const
 {
-    return running_ && !scheduledCut_ && !scene_.cut();
+    return (running_ || scene_.steps() > 0) && !scheduledCut_ && !scene_.cut() && !finished();
 }
 
-bool State::swipe(rope::Vec first, rope::Vec last)
+void State::setSettings(rope::Settings settings)
 {
-    return canCut() && scene_.swipe(first, last);
+    reset(settings);
+}
+
+bool State::swipe(rope::Vec first, rope::Vec last, double blend)
+{
+    return canCut() && scene_.swipe(first, last, blend);
 }
 
 bool State::finished() const
@@ -113,7 +125,11 @@ bool State::finished() const
 
 void State::advance()
 {
-    if (!running_) return;
+    if (running_) tick();
+}
+
+void State::tick()
+{
     //cut on a fixed physics step so the demo repeats the same motion
     if (scheduledCut_ == scene_.steps()) {
         scene_.severNearCandy();

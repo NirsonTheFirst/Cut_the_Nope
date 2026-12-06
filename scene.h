@@ -6,6 +6,6 @@ namespace view {
 
 class Painter;
 
-void drawScene(Painter& painter, const rope::Scene& scene);
+void drawScene(Painter& painter, const rope::Scene& scene, double blend = 1.0);
 
 }

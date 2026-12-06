@@ -7,7 +7,7 @@
 namespace game {
 
 enum class Action {
-    none, pause, reset, cutNearCandy, cutMiddleRope, cutUpperRope,
+    none, pause, step, reset, cutNearCandy, cutMiddleRope, cutUpperRope,
     veryEarly, early, accurate, late, shorter, longer
 };
 
@@ -19,12 +19,14 @@ public:
     bool finished() const;
     bool trigger(Action action);
     bool setLength(double length);
-    bool swipe(rope::Vec first, rope::Vec last);
+    void setSettings(rope::Settings settings);
+    bool swipe(rope::Vec first, rope::Vec last, double blend = 1.0);
     void advance();
 
 private:
     void reset(rope::Settings settings);
     void startDemo(int cutStep);
+    void tick();
 
     rope::Scene scene_;
     bool running_ = false;

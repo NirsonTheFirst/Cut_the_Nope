@@ -2,6 +2,7 @@
 
 #include "assets.h"
 #include "debug.h"
+#include "frame.h"
 #include "hud.h"
 #include "input.h"
 #include "layout.h"
@@ -17,8 +18,20 @@
 
 namespace {
 
-constexpr unsigned frameLimit = 60;
-constexpr double maximumFrameTime = 0.05;
+constexpr auto minimumFrameTime = sf::microseconds(2000);
+constexpr auto frameTimeWithoutVsync = sf::microseconds(8333);
+constexpr auto hiddenFrameTime = sf::milliseconds(16);
+
+double milliseconds(sf::Time time)
+{
+    return time.asMicroseconds() / 1000.0;
+}
+
+bool hasViewport(const sf::RenderWindow& window)
+{
+    const auto size = window.getViewport(window.getView()).size;
+    return size.x > 0 && size.y > 0;
+}
 
 void resizeView(sf::RenderWindow& window)
 {
@@ -48,16 +61,20 @@ int runGame(const std::filesystem::path& executable)
     }
 
     resizeView(window);
-    window.setFramerateLimit(frameLimit);
+    bool vsync = true;
+    window.setVerticalSyncEnabled(vsync);
     window.setKeyRepeatEnabled(false);
 
     game::State state;
     sf::Clock clock;
-    double accumulator = 0;
+    game::Frame frame;
     game::Input input;
     view::Debug debug;
+    view::FrameStats stats;
+    view::SliderPanel sliders;
 
     while (window.isOpen()) {
+        const sf::Clock frameClock;
         while (const auto event = window.pollEvent()) {
             if (event->is<sf::Event::Closed>()) {
                 window.close();
@@ -66,30 +83,53 @@ int runGame(const std::filesystem::path& executable)
             if (event->is<sf::Event::Resized>()) {
                 resizeView(window);
             }
-            if (!debug.handle(*event, window) && input.handle(*event, window, state)) {
+            if (const auto* key = event->getIf<sf::Event::KeyPressed>()) {
+                if (key->code == sf::Keyboard::Key::F3) {
+                    stats.toggle();
+                    continue;
+                }
+                if (key->code == sf::Keyboard::Key::F4) {
+                    vsync = !vsync;
+                    window.setVerticalSyncEnabled(vsync);
+                    stats.reset();
+                    continue;
+                }
+            }
+            if (!debug.handle(*event, window) && input.handle(*event, window, state, frame.blend())) {
                 //drop the old frame time after a game action
-                accumulator = 0;
+                frame.reset();
                 clock.restart();
             }
         }
         if (!window.isOpen()) break;
         input.finishFrame();
 
-        const double elapsed = std::min<double>(clock.restart().asSeconds(), maximumFrameTime);
-        if (state.running()) accumulator += elapsed;
-
-        //use fixed steps for physics even when the frame time changes
-        while (state.running() && accumulator >= rope::timeStep) {
-            state.advance();
-            accumulator -= rope::timeStep;
+        //wait while the viewport is too small to draw
+        if (!hasViewport(window)) {
+            sf::sleep(hiddenFrameTime);
+            clock.restart();
+            continue;
         }
+        const double elapsed = clock.restart().asMicroseconds() / 1000000.0;
+        const auto physicsStart = frameClock.getElapsedTime();
+        frame.advance(state, elapsed);
 
+        const auto drawStart = frameClock.getElapsedTime();
         window.clear(view::background);
         view::Painter painter(window, assets);
-        view::drawScene(painter, state.scene());
+        view::drawScene(painter, state.scene(), frame.blend());
+        sliders.draw(window, painter, assets, state.scene());
         view::drawHud(painter, state, input.hovered(window));
-        debug.draw(window, painter, state.scene());
+        debug.draw(window, painter, state.scene(), frame.blend());
+        stats.draw(painter, vsync);
+        const auto presentStart = frameClock.getElapsedTime();
         window.display();
+        const auto presentEnd = frameClock.getElapsedTime();
+        //cap unsynced frames without adding the sleep to the present measurement
+        const auto delay = (vsync ? minimumFrameTime : frameTimeWithoutVsync) - presentEnd;
+        if (delay > sf::Time::Zero) sf::sleep(delay);
+        stats.record({milliseconds(frameClock.getElapsedTime()), milliseconds(drawStart - physicsStart),
+            milliseconds(presentStart - drawStart), milliseconds(presentEnd - presentStart)});
     }
     return 0;
 }

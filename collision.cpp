@@ -56,17 +56,26 @@ void respondToContact(Vec& velocity, Vec incoming, Vec normal)
 std::optional<Vec> resolvePlatform(Particle& point)
 {
     const auto [x, y] = point.position;
+    constexpr double right = platform.x + platform.width;
+    constexpr double bottom = platform.y + platform.height;
+    const double radius = point.radius;
+    //most rope points are too far away to touch the platform
+    if (x + radius < platform.x || x - radius > right ||
+        y + radius < platform.y || y - radius > bottom) return std::nullopt;
+
     //find the closest point on the platform to the center of the particle
     const Vec nearest{
-        std::clamp(x, platform.x, platform.x + platform.width),
-        std::clamp(y, platform.y, platform.y + platform.height)
+        std::clamp(x, platform.x, right),
+        std::clamp(y, platform.y, bottom)
     };
     const Vec difference = point.position - nearest;
-    const double distance = difference.length();
-    if (distance >= point.radius) return std::nullopt;
-    if (distance > 0.0) {
+    //skip the square root when the point is outside the platform
+    const double distanceSquared = difference.lengthSquared();
+    if (distanceSquared >= radius * radius) return std::nullopt;
+    if (distanceSquared > 0.0) {
+        const double distance = std::sqrt(distanceSquared);
         const Vec normal = difference * (1.0 / distance);
-        point.position = point.position + normal * (point.radius - distance);
+        point.position = point.position + normal * (radius - distance);
         return normal;
     }
 
@@ -74,13 +83,13 @@ std::optional<Vec> resolvePlatform(Particle& point)
     struct Face { double depth; Vec normal; };
     const Face faces[]{
         { y - platform.y, { 0, -1 } },
-        { platform.y + platform.height - y, { 0, 1 } },
+        { bottom - y, { 0, 1 } },
         { x - platform.x, { -1, 0 } },
-        { platform.x + platform.width - x, { 1, 0 } }
+        { right - x, { 1, 0 } }
     };
     const auto& closest = *std::min_element(std::begin(faces), std::end(faces),
         [](Face a, Face b) { return a.depth < b.depth; });
-    point.position = point.position + closest.normal * (closest.depth + point.radius);
+    point.position = point.position + closest.normal * (closest.depth + radius);
     return closest.normal;
 }
 

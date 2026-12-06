@@ -9,7 +9,6 @@ constexpr double minimumSwipeLengthSquared = 1e-10;
 constexpr double parallelTolerance = 1e-10;
 constexpr std::size_t cutLinksFromEnd = 3;
 constexpr std::size_t halfRope = 2;
-constexpr std::size_t quarterRope = 4;
 
 double dot(Vec a, Vec b)
 {
@@ -23,20 +22,21 @@ double cross(Vec a, Vec b)
 
 }
 
-bool Scene::sever(std::size_t index)
+bool Scene::sever(std::size_t index, double blend)
 {
     if (outcome_ || index >= links_.size() || !links_[index].active) return false;
     auto& link = links_[index];
     //remove the link and keep the velocities on both sides
     link.active = false;
     if (!cut_) {
-        const Vec middle = (particles_[link.first].position + particles_[link.second].position) * 0.5;
+        //place the cut mark on the frame the player saw
+        const Vec middle = (particles_[link.first].positionAt(blend) + particles_[link.second].positionAt(blend)) * 0.5;
         cut_ = Cut{ index, steps_, candy().position, candy().velocity, middle };
     }
     return true;
 }
 
-bool Scene::swipe(Vec first, Vec last)
+bool Scene::swipe(Vec first, Vec last, double blend)
 {
     const Vec stroke = last - first;
     if (dot(stroke, stroke) < minimumSwipeLengthSquared) return false;
@@ -45,8 +45,9 @@ bool Scene::swipe(Vec first, Vec last)
     for (std::size_t index = 0; index < links_.size(); ++index) {
         const auto& link = links_[index];
         if (!link.active) continue;
-        const Vec a = particles_[link.first].position;
-        const Vec edge = particles_[link.second].position - a;
+        //cut where the rope was drawn in the last frame
+        const Vec a = particles_[link.first].positionAt(blend);
+        const Vec edge = particles_[link.second].positionAt(blend) - a;
         //find where the mouse path crosses this link
         const double denominator = cross(stroke, edge);
         if (std::abs(denominator) < parallelTolerance) continue;
@@ -59,7 +60,7 @@ bool Scene::swipe(Vec first, Vec last)
             best = alongStroke;
         }
     }
-    return nearest && sever(*nearest);
+    return nearest && sever(*nearest, blend);
 }
 
 void Scene::severNearCandy()
@@ -76,8 +77,8 @@ void Scene::severMiddleRope()
 
 void Scene::severUpperRope()
 {
-    //cut about a quarter of the way down from the anchor
-    sever(links_.size() / quarterRope);
+    //cut the first link next to the anchor
+    sever(0);
 }
 
 }

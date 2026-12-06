@@ -6,10 +6,15 @@
 #include <SFML/Graphics/Color.hpp>
 #include <SFML/Graphics/View.hpp>
 #include <string>
+#include <vector>
 
 namespace sf { class RenderTarget; }
 
 namespace view {
+
+struct Segment {
+    rope::Vec first, last;
+};
 
 class Painter {
 public:
@@ -22,7 +27,8 @@ public:
         bool bold = false, bool centered = false);
     void sprite(Assets::Sprite id, double x, double y, double w, double h, double angle = 0);
     void backdrop(double x, double y, double w, double h);
-    void ropeSegment(rope::Vec a, rope::Vec b);
+    void tiles(Assets::Sprite id, const std::vector<rope::Rect>& rects);
+    void ropeSegments(const std::vector<Segment>& segments);
 
 private:
     sf::RenderTarget& target_;

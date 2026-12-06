@@ -9,6 +9,7 @@ namespace view {
 namespace {
 
 constexpr double pitLip = 4.65;
+constexpr double pitTop = sceneY + pitLip * pixelsPerMeter;
 constexpr sf::Color pitColor{0x2F1D19FF};
 constexpr int sideTiles = 15;
 constexpr int cutMarkSteps = 36;
@@ -18,19 +19,23 @@ constexpr sf::Color cutColor{0x492B27FF};
 
 void drawField(Painter& p)
 {
-    constexpr double tile = rope::wallThickness * pixelsPerMeter;
     p.backdrop(sceneX, sceneY, fieldWidth, fieldHeight);
-    const int ceilingTiles = static_cast<int>(std::ceil(fieldWidth / tile));
-    for (int i = 0; i < ceilingTiles; ++i) {
-        p.sprite(Assets::wall, sceneX + i * tile, sceneY, tile, tile);
-    }
-    const double pitTop = toPixels({0, pitLip}).y;
-    const double sideHeight = (pitTop - sceneY - tile) / sideTiles;
-    for (int i = 0; i < sideTiles; ++i) {
-        const double y = sceneY + tile + i * sideHeight;
-        p.sprite(Assets::wall, sceneX, y, tile, sideHeight);
-        p.sprite(Assets::wall, sceneX + fieldWidth - tile, y, tile, sideHeight);
-    }
+    static const auto walls = [] {
+        constexpr double tile = rope::wallThickness * pixelsPerMeter;
+        const int ceilingTiles = static_cast<int>(std::ceil(fieldWidth / tile));
+        const double sideHeight = (pitTop - sceneY - tile) / sideTiles;
+        std::vector<rope::Rect> tiles;
+        for (int i = 0; i < ceilingTiles; ++i) {
+            tiles.push_back({sceneX + i * tile, sceneY, tile, tile});
+        }
+        for (int i = 0; i < sideTiles; ++i) {
+            const double y = sceneY + tile + i * sideHeight;
+            tiles.push_back({sceneX, y, tile, sideHeight});
+            tiles.push_back({sceneX + fieldWidth - tile, y, tile, sideHeight});
+        }
+        return tiles;
+    }();
+    p.tiles(Assets::wall, walls);
     p.rectangle(sceneX, pitTop, fieldWidth, sceneY + fieldHeight - pitTop, pitColor);
 
     const auto top = toPixels({rope::platform.x, rope::platform.y});
@@ -57,25 +62,29 @@ void drawMascot(Painter& p, bool mouthOpen)
 
 }
 
-void drawScene(Painter& p, const rope::Scene& scene)
+void drawScene(Painter& p, const rope::Scene& scene, double blend)
 {
     drawField(p);
     const auto outcome = scene.outcome();
     drawMascot(p, scene.mouthOpen());
 
-    //skip the cut link so the gap stays visible
     const auto& particles = scene.particles();
+    std::vector<Segment> segments;
+    segments.reserve(scene.links().size());
+    //skip the cut link so it leaves a gap in the rope
     for (const auto& link : scene.links()) {
         if (!link.active) continue;
-        p.ropeSegment(toPixels(particles[link.first].position), toPixels(particles[link.second].position));
+        segments.push_back({toPixels(particles[link.first].positionAt(blend)),
+            toPixels(particles[link.second].positionAt(blend))});
     }
+    p.ropeSegments(segments);
 
     const auto anchor = toPixels(particles.front().position);
     p.sprite(Assets::anchor, anchor.x - 9, anchor.y - 14, 18, 18);
 
     if (outcome != rope::Outcome::hit) {
-        const auto candy = toPixels(scene.candy().position);
-        drawCandy(p, candy, scene.candy().radius * pixelsPerMeter, scene.candyAngle());
+        const auto candy = toPixels(scene.candy().positionAt(blend));
+        drawCandy(p, candy, scene.candy().radius * pixelsPerMeter, scene.candyAngle(blend));
     }
 
     //show the cut marks for a short time after the cut

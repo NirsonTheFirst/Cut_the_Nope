@@ -16,9 +16,9 @@ Action keyAction(sf::Keyboard::Key key)
     switch (key) {
     case Key::Escape:
     case Key::Space: return Action::pause;
+    case Key::N: return Action::step;
     case Key::R: return Action::reset;
-    case Key::C:
-    case Key::X: return Action::cutNearCandy;
+    case Key::C: return Action::cutNearCandy;
     case Key::V: return Action::cutMiddleRope;
     case Key::B: return Action::cutUpperRope;
     case Key::Num1: return Action::veryEarly;
@@ -52,8 +52,9 @@ bool Input::press(rope::Vec position, State& state)
 {
     const Action button = view::buttonAt(position);
     if (button != Action::none) return trigger(button, state);
-    if (view::isOnLengthSlider(position)) {
-        drag_ = Drag::length;
+    if (const auto slider = view::sliderAt(position)) {
+        drag_ = Drag::slider;
+        slider_ = *slider;
         return move(position, state);
     } else if (view::isInScene(position) && state.canCut()) {
         drag_ = Drag::cut;
@@ -62,13 +63,18 @@ bool Input::press(rope::Vec position, State& state)
     return false;
 }
 
-bool Input::move(rope::Vec position, State& state)
+bool Input::move(rope::Vec position, State& state, double blend)
 {
-    if (drag_ == Drag::length) return state.setLength(view::ropeLengthAt(position.x));
+    if (drag_ == Drag::slider) {
+        const auto settings = view::settingsAt(slider_, position.x, state.scene().settings());
+        if (!settings) return false;
+        state.setSettings(*settings);
+        return true;
+    }
     if (drag_ == Drag::cut) {
         //check the path between the last two mouse positions
         const auto next = view::toWorld(position);
-        const bool cut = state.swipe(previousPointer_, next);
+        const bool cut = state.swipe(previousPointer_, next, blend);
         if (cut) drag_ = Drag::none;
         previousPointer_ = next;
         return cut;
@@ -76,22 +82,27 @@ bool Input::move(rope::Vec position, State& state)
     return false;
 }
 
-bool Input::handle(const sf::Event& event, const sf::RenderWindow& window, State& state)
+bool Input::handle(const sf::Event& event, const sf::RenderWindow& window, State& state, double blend)
 {
     //a resize changes the mapping from the mouse to the scene
     if (event.is<sf::Event::FocusLost>() || event.is<sf::Event::Resized>()) {
         drag_ = Drag::none;
+        return false;
     } else if (const auto* key = event.getIf<sf::Event::KeyPressed>()) {
         return trigger(keyAction(key->code), state);
-    } else if (const auto* click = event.getIf<sf::Event::MouseButtonPressed>()) {
+    }
+
+    const auto viewport = window.getViewport(window.getView()).size;
+    if (viewport.x <= 0 || viewport.y <= 0) return false;
+    if (const auto* click = event.getIf<sf::Event::MouseButtonPressed>()) {
         if (click->button == sf::Mouse::Button::Left) {
             return press(pointerPosition(window, click->position), state);
         }
     } else if (const auto* motion = event.getIf<sf::Event::MouseMoved>()) {
-        return move(pointerPosition(window, motion->position), state);
+        return move(pointerPosition(window, motion->position), state, blend);
     } else if (const auto* release = event.getIf<sf::Event::MouseButtonReleased>()) {
         if (release->button == sf::Mouse::Button::Left) {
-            const bool changed = move(pointerPosition(window, release->position), state);
+            const bool changed = move(pointerPosition(window, release->position), state, blend);
             drag_ = Drag::none;
             return changed;
         }
