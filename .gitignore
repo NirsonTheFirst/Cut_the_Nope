@@ -4,6 +4,7 @@
 /libs/SFML/
 
 /x64/
+/x32/
 /Win32/
 /Debug/
 /Release/
